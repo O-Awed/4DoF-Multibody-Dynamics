@@ -9,6 +9,7 @@
 \usepackage{tabularx}
 \usepackage{caption}
 \usepackage{float}
+\usepackage{fancyhdr}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figs/}}
@@ -29,16 +30,24 @@
   \global\pdfpageattr{/Rotate 0}%
 }
 
-\pagestyle{empty}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyfoot[L]{\thepage}
 
 \begin{document}
 
-\begin{center}
-    {\LARGE\textbf{FFA (Final Full Assembly) --- 4-DOF Parallel-Linkage Arm}}\\[5pt]
-    {\large\textbf{Technical Reference, Mathematical Theory, Print-Scale Validation Figures \& Simulation User Guide}}\\[6pt]
-    \rule{\textwidth}{0.8pt}
-\end{center}
-\vspace{-2pt}
+\begin{titlepage}
+\centering
+\vspace*{\fill}
+    {\LARGE\textbf{4-DOF Parallel-Linkage Arm}}\\[10pt]
+    {\large\textbf{Technical Reference, Mathematical Theory, Print-Scale Validation Figures \& Simulation User Guide}}\\[16pt]
+    \rule{0.85\textwidth}{0.8pt}\\[16pt]
+    {\large By: Omar M. Awed}
+\vspace*{\fill}
+\end{titlepage}
+\setcounter{page}{1}
 
 \section{Executive Summary \& Standardized Unit Convention}
 This document serves as the complete theoretical reference, Simulink/Simscape architecture specification, validation report, and customization guide for the \textbf{FFA (Final Full Assembly)} 4-DOF parallel-linkage robotic arm mounted on a 2040 aluminum linear rail (\texttt{FA4.SLDASM} $\rightarrow$ \texttt{FA4.xml} $\rightarrow$ \texttt{FFA.slx}). All user-facing scripts, Simulink \texttt{Constant} inputs, converter interfaces, differential/dynamic equations, workspace volumes, plots, and tables are standardized strictly to \textbf{millimeter-based units} (\texttt{mm}, \texttt{mm/s}, \texttt{mm/s$^2$}, \texttt{mm$^3$}, \texttt{deg}, \texttt{g}, \texttt{N}, \texttt{N$\cdot$mm}, \texttt{kgf$\cdot$mm}).
