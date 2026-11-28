@@ -1,4 +1,4 @@
-# FFA — 4-DOF Parallel-Linkage Arm on Linear Rail (Simscape Multibody)
+# 4-DOF Parallel-Linkage Arm on Linear Rail (Simscape Multibody)
 
 A complete SolidWorks-to-Simscape Multibody digital twin, closed-form kinematic & differential solver, switched-payload Euler-Lagrange dynamics validator, and interactive grid-based Pick-and-Place simulation for the **FFA (Final Full Assembly)** 4-DOF parallel-linkage robotic arm mounted on a `1000 mm` 2040 aluminum linear rail.
 
