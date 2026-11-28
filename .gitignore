@@ -1,0 +1,28 @@
+# Simulink & Simscape build / cache artifacts
+slprj/
+*.slxc
+*.slx.autosave
+*.slx.r*
+*.mdl.autosave
+codegen/
+
+# MATLAB temporary & workspace files
+*.asv
+*.m~
+matlab.mat
+*.mexw64
+*.mexa64
+*.mexmaci64
+
+# LaTeX intermediate build files (keep .tex and .pdf)
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.synctex.gz
+docs/*.fdb_latexmk
+docs/*.fls
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
