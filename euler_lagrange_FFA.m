@@ -143,4 +143,70 @@ fprintf(fid, '    G_all(k, :)    = G_k.'';\n');
 fprintf(fid, 'end\n');
 fprintf(fid, 'end\n');
 fclose(fid);
+
+%% Symbolic 4-DOF Euler-Lagrange Rail Generalized Force (N) & 16T GT2 DC Shaft Torque (N*mm)
+syms z_rail dz_rail ddz_rail th0 dth0 ddth0 ddth1 dda2 real
+q4   = [z_rail; th0; th1; a2];
+dq4  = [dz_rail; dth0; dth1; da2];
+ddq4 = [ddz_rail; ddth0; ddth1; dda2];
+
+% World +Z positions (mm) of carriage, turret, 8 arm bodies, and switched payload
+Z_bodies = cell(1, 11);
+m_bodies = cell(1, 11);
+
+% 1. Carriage x0_1
+Z_bodies{1} = z_rail;
+m_bodies{1} = b.m0;
+
+% 2. Turret x1_1
+Z_bodies{2} = params.z_turret0 + z_rail + b.c1_xz(1) * sin(th0) + b.c1_xz(2) * cos(th0);
+m_bodies{2} = b.m1;
+
+% 3..11. 8 planar linkage bodies + switched payload
+r_const = zeros(1, 9);
+r_const(7) = -2.0 * params.lv_pivot(1); % CAD 4-2-1 pivot offset match
+for i = 1:9
+    r_i = params.r_ee + pos{i}(1) + r_const(i);
+    Z_bodies{2 + i} = params.z_turret0 + z_rail + b.x_lat(i) * sin(th0) + r_i * cos(th0);
+    m_bodies{2 + i} = masses{i};
+end
+
+% Translational +Z kinetic energy -> d/dt(dK/ddz_rail) - dK/dz_rail (1 N = 1e3 kg*mm/s^2)
+f_rail_sym = sym(0);
+for i = 1:numel(Z_bodies)
+    JZ_i = jacobian(Z_bodies{i}, q4);
+    dZ_i = JZ_i * dq4;
+    ddZ_i = JZ_i * ddq4 + jacobian(dZ_i, q4) * dq4;
+    f_rail_sym = f_rail_sym + m_bodies{i} * ddZ_i;
+end
+f_rail_sym = simplify(f_rail_sym / sym(1000));
+
+raw_rail_file = fullfile(here, 'compute_rail_EL_raw.m');
+matlabFunction(f_rail_sym, 'File', raw_rail_file, ...
+    'Vars', {th0, th1, a2, dth0, dth1, da2, ddz_rail, ddth0, ddth1, dda2, m_pay_kg}, ...
+    'Outputs', {'f_rail_N'});
+
+wrap_rail_file = fullfile(here, 'compute_rail_EL.m');
+fidR = fopen(wrap_rail_file, 'w');
+fprintf(fidR, 'function [f_rail_N, tau_dc_Nmm] = compute_rail_EL(q4, dq4, ddq4, params, m_pay_g)\n');
+fprintf(fidR, '%% COMPUTE_RAIL_EL Evaluates analytical Euler-Lagrange rail force (N) and 16T GT2 shaft torque (N*mm).\n');
+fprintf(fidR, '%%   q4:   [N x 4] [z_rail_mm, th0_rad, th1_rad, a2_rad]\n');
+fprintf(fidR, '%%   dq4:  [N x 4] [dz_rail_mms, dth0_rads, dth1_rads, da2_rads]\n');
+fprintf(fidR, '%%   ddq4: [N x 4] [ddz_rail_mms2, ddth0_rads2, ddth1_rads2, dda2_rads2]\n\n');
+fprintf(fidR, 'N = size(q4, 1);\n');
+fprintf(fidR, 'if nargin < 5 || isempty(m_pay_g)\n');
+fprintf(fidR, '    m_kg_vec = zeros(N, 1);\n');
+fprintf(fidR, 'elseif isscalar(m_pay_g)\n');
+fprintf(fidR, '    m_kg_vec = repmat(double(m_pay_g) / 1000.0, N, 1);\n');
+fprintf(fidR, 'else\n');
+fprintf(fidR, '    m_kg_vec = double(m_pay_g(:)) / 1000.0;\n');
+fprintf(fidR, 'end\n');
+fprintf(fidR, 'f_rail_N = zeros(N, 1);\n');
+fprintf(fidR, 'for k = 1:N\n');
+fprintf(fidR, '    f_rail_N(k) = compute_rail_EL_raw(q4(k,2), q4(k,3), q4(k,4), ...\n');
+fprintf(fidR, '        dq4(k,2), dq4(k,3), dq4(k,4), ddq4(k,1), ddq4(k,2), ddq4(k,3), ddq4(k,4), m_kg_vec(k));\n');
+fprintf(fidR, 'end\n');
+fprintf(fidR, 'tau_dc_Nmm = f_rail_N * params.r_pulley_mm;\n');
+fprintf(fidR, 'end\n');
+fclose(fidR);
 end

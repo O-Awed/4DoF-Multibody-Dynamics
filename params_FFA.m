@@ -10,11 +10,14 @@ th1_home      = q5_home + 90.0;
 a2_home       = q7_home + 90.0;
 
 t_start_hold  = 0.5;
-seg_durations = [3.0, 1.5, 1.5, 3.5, 1.5, 1.5];
+seg_durations = [2.55, 1.40, 1.40, 4.20, 1.35, 1.35, 6.75];
 t_end_hold    = 0.5;
 T_total       = t_start_hold + sum(seg_durations) + t_end_hold;
 
 bodies = struct( ...
+    'm0',  0.111243068, ...
+    'm1',  0.347345559, 'c1_xz', [0.51216576, 4.20703274], ...
+    'm_arm_unloaded', 0.253103261, ...
     'm23', 0.046232100000000, 'c23', [ 68.09850, -2.04413], 'I23', 117.468345, ...
     'm20', 0.018776780000000, 'c20', [-22.62270,  0.00000], 'I20',  11.0630425, ...
     'm21', 0.009806120000000, 'c21', [ 86.19557,  0.00000], 'I21',  26.4121861, ...
@@ -23,7 +26,8 @@ bodies = struct( ...
     'm25', 0.007995220000000, 'c25', [  0.00000, 15.72478], 'I25',   4.83090854, ...
     'm26', 0.011619030000000, 'c26', [ 83.18001,  0.00000], 'I26',  41.5060315, ...
     'm27', 0.117202560000000, 'c27', [ 29.61382, -18.50340], 'I27',  31.7706302, ...
-    'm27_unloaded', 0.103822951567, 'c27_unloaded', [29.544722769169, -16.378339356240], 'I27_unloaded', 31.2605766);
+    'm27_unloaded', 0.103822951567, 'c27_unloaded', [29.544722769169, -16.378339356240], 'I27_unloaded', 31.2605766, ...
+    'x_lat', [2.49964854, -4.90815299, 2.41018923, 2.40000000, 28.80394181, 23.08448715, 28.78186655, 2.39999997, 2.40000000]);
 
 %% Construct Parameter Struct (never read `p` fields before construction finishes)
 p = struct();
@@ -80,12 +84,68 @@ p.filter_tau = 0.0003;
 p.b_rail     = 0.015;
 p.b_servo    = 50.0;
 
-% MG995 Servo Benchmarks (kgf*mm, N*mm)
+% MG995 Servo Benchmarks (kgf*mm, N*mm, 5V Rail Electrical)
 p.mg995_stall_kgfmm_4v8 = 94.0;
 p.mg995_stall_Nmm_4v8   = 94.0 * 9.80665;
 p.mg995_stall_kgfmm_6v0 = 110.0;
 p.mg995_cont_ratio      = 0.40;
 p.Nmm_to_kgfmm          = 1.0 / 9.80665;
+p.v_rail_5v             = 5.0;
+p.v_rail_12v            = 12.0;
+p.mg995_idle_A          = 0.010;
+p.mg995_noload_run_A    = 0.170;
+p.mg995_stall_A_5v      = 1.20;
+p.mg995_noload_degs     = 300.0;
+
+% JGA25-370 (12V, 250 RPM) DC Gearmotor + 16T GT2 Belt Drive + Hall Encoder
+p.gt2_teeth             = 16;
+p.gt2_pitch_mm          = 2.0;
+p.pulley_circ_mm        = 32.0;
+p.r_pulley_mm           = 32.0 / (2.0 * pi);
+p.dc_belt_eff           = 0.95;
+p.rail_counts_per_cm    = 117.9;
+p.rail_counts_per_mm    = 11.79;
+p.dc_v_rated_V          = 12.0;
+p.dc_noload_rpm         = 250.0;
+p.dc_noload_rads        = 250.0 * (2.0 * pi / 60.0);
+p.dc_gear_ratio         = 34.3;
+p.dc_stall_kgfmm_12v    = 22.0;
+p.dc_stall_Nmm_12v      = 22.0 * 9.80665;
+p.dc_cont_ratio         = 0.40;
+p.dc_stall_current_A    = 1.20;
+p.dc_Ra_ohm             = 10.0;
+p.dc_La_H               = 0.002;
+p.dc_Ke_Vs_rad          = 12.0 / (250.0 * (2.0 * pi / 60.0));
+p.dc_Kt_Nmm_A           = (22.0 * 9.80665) / 1.20;
+p.dc_J_out_kgmm2        = 15.0;
+p.f_rail_coulomb_N      = 0.35;
+p.f_rail_stiction_N     = 0.55;
+
+% Rail 100 Hz PID & Safety Parameters (uncapped full +-12 V range)
+p.use_rail_pid_default  = 1;
+p.rail_pid_ts           = 0.01;
+p.rail_kp               = 1.5;
+p.rail_kd               = 0.04;
+p.rail_ki               = 0.02;
+p.rail_max_pwm          = 255.0;
+p.rail_stiction_pwm     = 68.0;
+p.rail_vel_lpf_tau      = 0.04;
+p.rail_hold_in_cnt      = 30.0;
+p.rail_hold_out_cnt     = 40.0;
+p.rail_settle_cnt       = 100.0;
+p.rail_settle_ms        = 1200.0;
+p.rail_stall_ms         = 3000.0;
+p.rail_timeout_ms       = 60000.0;
+
+% Distance- & Actuator-Speed-Scaled Trajectory Bounds (mm/s, deg/s, s)
+p.traj_vmax_rail_mms    = 125.0;
+p.traj_amax_rail_mms2   = 250.0;
+p.traj_vmax_q0_degs     = 95.0;
+p.traj_amax_q0_degs2    = 180.0;
+p.traj_vmax_arm_degs    = 85.0;
+p.traj_amax_arm_degs2   = 165.0;
+p.traj_vmax_cart_mms    = 350.0;
+p.traj_min_seg_s        = 0.30;
 
 % Loop-2 Collinearity Angle & Differential Kinematics Reference (deg)
 p.psi_loop2_deg         = atan2d(24.090210326744, -34.404385860138);
@@ -112,14 +172,14 @@ p.place_grid_default    = [ 1, 4, 10];
 p.piece_pastel_rgb      = [0.72, 0.84, 0.74];
 p.geneh_metal_rgb       = [0.7765, 0.7569, 0.7373];
 p.payload_mass_nom_g    = 100.0;
-p.pick_drop_times_s     = [5.0, 11.5];
+p.pick_drop_times_s     = [4.45, 11.40];
 p.grip_ramp_s           = 0.05;
 p.interp_mode_default   = 0;
 
 % 2-DOF Planar Body Mass/Inertia Struct (kg, mm, kg*mm^2)
 p.bodies = bodies;
 
-% 7-Waypoint Ground-Grid Cycle [X_mm, Y_mm, Z_mm, z_rail_mm] & Timings (s)
+% 8-Waypoint Ground-Grid Cycle [X_mm, Y_mm, Z_mm, z_rail_mm] & Timings (s)
 p.waypoints_xyz = [
      12.532084443180, 161.797966978449, 213.632125803803,   0.0;
    -118.239081589480, 151.653243750367, 334.895847012313, 170.0;
@@ -127,9 +187,10 @@ p.waypoints_xyz = [
    -118.239081589480, 151.653243750367, 334.895847012313, 170.0;
     136.996489814148, 151.653243750367, 609.903358858638, 450.0;
     136.996489814148,  11.653243750367, 609.903358858638, 450.0;
-    136.996489814148, 151.653243750367, 609.903358858638, 450.0
+    136.996489814148, 151.653243750367, 609.903358858638, 450.0;
+     12.532084443180, 161.797966978449, 213.632125803803,   0.0
 ];
-p.waypoint_names = char('Home', 'Above Pick', 'Pick', 'Lift', 'Above Place', 'Place / Drop', 'Retract');
+p.waypoint_names = char('Home', 'Above Pick', 'Pick', 'Lift', 'Above Place', 'Place / Drop', 'Retract', 'Return Home');
 p.t_start_hold   = t_start_hold;
 p.seg_durations  = seg_durations;
 p.t_end_hold     = t_end_hold;

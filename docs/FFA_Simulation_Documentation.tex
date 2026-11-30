@@ -50,7 +50,7 @@
 \setcounter{page}{1}
 
 \section{Executive Summary \& Standardized Unit Convention}
-This document serves as the complete theoretical reference, Simulink/Simscape architecture specification, validation report, and customization guide for the \textbf{FFA (Final Full Assembly)} 4-DOF parallel-linkage robotic arm mounted on a 2040 aluminum linear rail (\texttt{FA4.SLDASM} $\rightarrow$ \texttt{FA4.xml} $\rightarrow$ \texttt{FFA.slx}). All user-facing scripts, Simulink \texttt{Constant} inputs, converter interfaces, differential/dynamic equations, workspace volumes, plots, and tables are standardized strictly to \textbf{millimeter-based units} (\texttt{mm}, \texttt{mm/s}, \texttt{mm/s$^2$}, \texttt{mm$^3$}, \texttt{deg}, \texttt{g}, \texttt{N}, \texttt{N$\cdot$mm}, \texttt{kgf$\cdot$mm}).
+This document serves as the complete theoretical reference, Simulink/Simscape architecture specification, validation report, and customization guide for the \textbf{4-DOF parallel-linkage robotic arm} mounted on a 2040 aluminum linear rail (\texttt{FA4.SLDASM} $\rightarrow$ \texttt{FA4.xml} $\rightarrow$ \texttt{FFA.slx}). All user-facing scripts, Simulink \texttt{Constant} inputs, converter interfaces, differential/dynamic equations, workspace volumes, plots, and tables are standardized strictly to \textbf{millimeter-based units} (\texttt{mm}, \texttt{mm/s}, \texttt{mm/s$^2$}, \texttt{mm$^3$}, \texttt{deg}, \texttt{g}, \texttt{N}, \texttt{N$\cdot$mm}, \texttt{kgf$\cdot$mm}).
 
 \begin{table}[H]
 \centering
@@ -60,11 +60,12 @@ This document serves as the complete theoretical reference, Simulink/Simscape ar
 \toprule
 \textbf{Domain} & \textbf{Standard Units} & \textbf{Key Verification Metric} & \textbf{Result} \\
 \midrule
-Kinematics \& Jacobian & \texttt{mm}, \texttt{mm/s}, \texttt{deg} & IK/FK round-trip (10 poses); Grid solver (3 pairs); Jacobian FD err; $\mathbf{v}_{\text{ee}}$ RMS err & \texttt{5.73e-14\,mm} / \texttt{5.50e-8} / \texttt{0.008\,mm/s} (\textbf{PASS}) \\
-Trajectory \& 3D Piece & \texttt{mm}, \texttt{deg} & Joint/Task max track; plunge bow; 3D carry slip; end clear & \texttt{0.1357}/\texttt{0.1206\,mm}; \texttt{0.000\,mm}; \texttt{0.1493\,mm}; \texttt{150.0\,mm} (\textbf{PASS}) \\
+Kinematics \& Jacobian & \texttt{mm}, \texttt{mm/s}, \texttt{deg} & IK/FK round-trip (11 poses); Grid solver (3 pairs); Jacobian FD err; $\mathbf{v}_{\text{ee}}$ RMS err & \texttt{6.36e-14\,mm} / \texttt{5.50e-8} / \texttt{0.005\,mm/s} (\textbf{PASS}) \\
+Trajectory \& 3D Piece & \texttt{mm}, \texttt{deg} & Joint/Task max track; plunge bow; 3D carry slip; retract clear; Home err & \texttt{0.1251}/\texttt{0.1205\,mm}; \texttt{0.000\,mm}; \texttt{0.1262\,mm}; \texttt{150.0}/\texttt{0.0000\,mm} (\textbf{PASS}) \\
 3D Workspace & \texttt{mm}, \texttt{mm$^2$}, \texttt{mm$^3$} & Safe planar area \& Full 4-DOF 3D reachable swept volume & \texttt{34,517\,mm$^2$} / \texttt{1.174e+08\,mm$^3$} (\textbf{PASS}) \\
-Switched Dynamics & \texttt{N$\cdot$mm}, \texttt{kg$\cdot$mm$^2$}, \texttt{g} & Zero-damping E-L vs.\ Simscape (\texttt{100\,g} ON 5.0\,s, OFF 11.5\,s) & \texttt{1.92\%}, \texttt{1.31\%} Peak; \texttt{0.00\%} Static (\textbf{PASS}) \\
-Actuator \& Sweep & \texttt{N}, \texttt{N$\cdot$mm}, \texttt{kgf$\cdot$mm}, \texttt{g} & Damped \texttt{100\,g} margins; \texttt{0--500\,g} max continuous payload & Max 45\% Stall / 55\% Cont.; \texttt{330.3\,g} max (\textbf{PASS}) \\
+Switched Dynamics & \texttt{N$\cdot$mm}, \texttt{kg$\cdot$mm$^2$}, \texttt{g} & Zero-damping E-L vs.\ Simscape (\texttt{100\,g} ON 5.05\,s, OFF 12.41\,s): DC / Rev5 / Rev7 & \texttt{2.40\%} / \texttt{1.47\%} / \texttt{1.04\%} Peak (\textbf{PASS}) \\
+4-Actuator Sizing & \texttt{N$\cdot$mm}, \texttt{kgf$\cdot$mm}, \texttt{g} & Damped \texttt{100\,g} margins (\texttt{JGA25-370} + 3$\times$\texttt{MG995}); \texttt{0--500\,g} cont.\ limit & Max 45\% Stall / 53\% Cont.; \texttt{392.9\,g} max (\textbf{PASS}) \\
+Power \& Cycle Energy & \texttt{A}, \texttt{W}, \texttt{J}, \texttt{s} & \texttt{5V} (\texttt{0.833\,A} pk) + \texttt{12V} (\texttt{0.055\,A} pk); Peak/Avg \texttt{4.16}/\texttt{2.10\,W}; $T_{\text{cycle}}=22.02\,$s & \texttt{46.30\,J} (\texttt{12.861\,mWh}) (\textbf{PASS}) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -102,15 +103,15 @@ The mechanism consists of four active degrees of freedom and three closed four-b
 \end{pdflandscape}
 
 \section{Simulink \& Simscape Model Architecture (\texttt{FFA.slx})}
-The model flows left-to-right across four subsystems (\texttt{Trajectory\_Planner}, \texttt{IK\_and\_Limit\_Guard}, \texttt{FFA\_Plant}, and \texttt{Logging\_and\_Scopes}) driven by nine top-level \texttt{Constant} blocks: \texttt{Waypoints\_XYZ\_mm}, \texttt{Seg\_Durations\_s}, \texttt{Start\_Hold\_s}, \texttt{Interp\_Mode} ($0=$ Joint-Space, $1=$ Task-Space), \texttt{Payload\_Mass\_g}, \texttt{Pick\_Release\_s}, \texttt{Use\_Grid\_Coords}, \texttt{Pick\_Grid\_Coord}, and \texttt{Place\_Grid\_Coord}. Solver settings use \texttt{ode23t} (\texttt{RelTol=1e-5}, \texttt{AbsTol=1e-6}, \texttt{MaxStep=0.01\,s}), and both joint motion inputs and switched payload signals use second-order \texttt{Simulink-PS} filtering ($\tau_f = 0.0003$\,s) for smooth differentiation.
+The model flows left-to-right across four subsystems (\texttt{Trajectory\_Planner}, \texttt{IK\_and\_Limit\_Guard}, \texttt{FFA\_Plant}, and \texttt{Logging\_and\_Scopes}) driven by ten top-level \texttt{Constant} blocks: \texttt{Waypoints\_XYZ\_mm}, \texttt{Seg\_Durations\_s}, \texttt{Start\_Hold\_s}, \texttt{Interp\_Mode} ($0=$ Joint-Space, $1=$ Task-Space), \texttt{Payload\_Mass\_g}, \texttt{Pick\_Release\_s}, \texttt{Use\_Rail\_PID} ($0=$ ideal rail motion, $1=$ closed-loop \texttt{100\,Hz} PID + \texttt{JGA25-370} DC motor), \texttt{Use\_Grid\_Coords}, \texttt{Pick\_Grid\_Coord}, and \texttt{Place\_Grid\_Coord}, plus two live top-level \texttt{Display} readouts: \texttt{Cycle\_Energy\_J} (total cycle energy in \texttt{J}) and \texttt{Cycle\_Time\_s} (total cycle duration in \texttt{s}). Solver settings use \texttt{ode23t} (\texttt{RelTol=1e-5}, \texttt{AbsTol=1e-6}, \texttt{MaxStep=0.01\,s}), and both joint motion inputs and switched payload signals use second-order \texttt{Simulink-PS} filtering ($\tau_f = 0.0003$\,s) for smooth differentiation.
 
-Inside \texttt{FFA\_Plant}, inertial loading is applied to the wrist by \texttt{Switched\_Payload} (\texttt{General Variable Mass} PointMass) at $[-30.150, -34.993, -3.000]$\,mm. Both \texttt{PieceFinal\_1\_RIGID} and \texttt{Geneh\_1\_RIGID} are detached from \texttt{x4\_3\_1\_RIGID}, and the visual 2-part 3D workpiece (\texttt{Workpiece\_2Part}: pastel-green \texttt{PieceFinal} puck RGB $[0.72, 0.84, 0.74]$ + recessed metallic \texttt{Geneh} disc at $+3.1$\,mm $Y$ offset, zero static mass) is driven together from \texttt{World} via \texttt{Cartesian\_Joint\_Piece} and \texttt{workpiece\_3d\_pose\_FFA.m}. The ground plane ($Y = -37.347$\,mm) right below the 2040 rail is rendered by \texttt{Ground\_Grid\_8x12} with two $8\times 12$ ($40\times 40$\,mm) checkerboard tile arrays. By default, the 2-part workpiece rests directly on the Left grid (Row~4, Col~3) for $t < 5.0$\,s, locks to the magnet tip at WP3 ($t = 5.0$\,s), travels to $10$\,mm above the Right grid (Row~4, Col~10) at WP6 ($t = 11.5$\,s), drops under gravity ($g = 9806.65$\,mm/s$^2$) onto the ground, and stays seated while the empty arm retracts upward ($t = 11.5\rightarrow 13.5$\,s, $150$\,mm final clearance).
+Inside \texttt{FFA\_Plant}, \texttt{Rail\_DC\_Motor} models the \texttt{JGA25-370} (\texttt{12\,V}, \texttt{250\,RPM}) DC gearmotor driving a \texttt{16-tooth GT2} pulley ($C_p = 32.0\,$mm/rev, $r_p = 5.093\,$mm) with a switchable \texttt{100\,Hz} discrete PID controller ($k_p = 1.5$, $k_d = 0.04$, $k_i = 0.02$), \texttt{1x} Hall encoder quantization ($11.79\,$counts/mm), and closed-loop carriage compensation in \texttt{IK\_and\_Limit\_Guard}. When \texttt{Use\_Grid\_Coords = 1}, \texttt{Trajectory\_Planner} calls \texttt{compute\_segment\_durations\_FFA.m} to scale every segment duration $T_k$ dynamically from joint/Cartesian travel and physical actuator bounds ($v_{\text{rail,max}} = 125$\,mm/s $\le 234.4$\,RPM on the \texttt{JGA25-370}), automatically synchronizes electromagnet \texttt{[t\_pick, t\_release]} (\texttt{pick\_drop\_act}), and asserts \texttt{Stop\_Cycle} at exact $t = \text{cycle\_time\_s}$. Inertial loading is applied to the wrist by \texttt{Switched\_Payload} (\texttt{General Variable Mass} PointMass) at $[-30.150, -34.993, -3.000]$\,mm. Both \texttt{PieceFinal\_1\_RIGID} and \texttt{Geneh\_1\_RIGID} are detached from \texttt{x4\_3\_1\_RIGID}, and the visual 2-part 3D workpiece (\texttt{Workpiece\_2Part}: pastel-green \texttt{PieceFinal} puck RGB $[0.72, 0.84, 0.74]$ + recessed metallic \texttt{Geneh} disc at $+3.1$\,mm $Y$ offset, zero static mass) is driven together from \texttt{World} via \texttt{Cartesian\_Joint\_Piece} and \texttt{workpiece\_3d\_pose\_FFA.m}. Inside \texttt{Logging\_and\_Scopes}, \texttt{Power\_and\_Energy} computes individual motor currents, separate \texttt{5\,V} and \texttt{12\,V} supply rail currents, whole-system power, and integrated cycle energy. The ground plane ($Y = -37.347$\,mm) right below the 2040 rail is rendered by \texttt{Ground\_Grid\_8x12} with two $8\times 12$ ($40\times 40$\,mm) checkerboard tile arrays. For the saved grid pair (\texttt{Pick [1,4,4]} $\rightarrow$ \texttt{Place [-1,5,10]}), the 2-part workpiece rests directly on the Pick square for $t < 5.05$\,s, locks to the magnet tip at WP3 ($t = 5.05$\,s), travels to $10$\,mm above the Place square at WP6 ($t = 12.41$\,s), drops under gravity ($g = 9806.65$\,mm/s$^2$) onto the ground, and stays seated while the empty arm retracts upward ($+150$\,mm clearance at $t = 13.76$\,s) and returns cleanly back to CAD Home ($t = 21.52$\,s, $0.5$\,s end hold, $T_{\text{cycle}} = 22.02$\,s).
 
 \begin{pdflandscape}
 \begin{figure}[p]
     \centering
     \includegraphics[width=0.98\linewidth,height=0.80\textheight,keepaspectratio]{simulink_top_level.png}
-    \caption{Top-level \texttt{FFA.slx} pipeline with all nine editable left-column \texttt{Constant} inputs including the Grid-Coordinate blocks.}
+    \caption{Top-level \texttt{FFA.slx} pipeline showing all ten user-editable \texttt{Constant} inputs (including \texttt{Use\_Rail\_PID}) and the live \texttt{Cycle\_Energy\_J} (\texttt{46.30\,J}) and \texttt{Cycle\_Time\_s} (\texttt{22.02\,s}) display blocks.}
 \end{figure}
 \end{pdflandscape}
 
@@ -189,13 +190,13 @@ Sweeping the safe planar cross-section ($\text{Area} = 34{,}517.0$\,mm$^2$) acro
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.92\textwidth]{fig1_workspace_FFA.png}
-    \caption{2D $(r_{\text{fwd}}, Y)$ collision-free \& singularity-free workspace vs.\ CAD-only bounds with all 7 cycle waypoints.}
+    \caption{2D $(r_{\text{fwd}}, Y)$ collision-free \& singularity-free workspace vs.\ CAD-only bounds with all 8 cycle waypoints.}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.96\textwidth]{fig2_kinematics_validation_FFA.png}
-    \caption{Closed-loop FK/IK vs.\ Simscape Transform Sensor tracking ($0.1357$\,mm max error) and $0.0000^\circ$ end-effector tilt.}
+    \caption{Closed-loop FK/IK vs.\ Simscape Transform Sensor tracking ($0.1251$\,mm max error) and $0.0000^\circ$ end-effector tilt.}
 \end{figure}
 
 \begin{pdflandscape}
@@ -214,29 +215,34 @@ Sweeping the safe planar cross-section ($\text{Area} = 34{,}517.0$\,mm$^2$) acro
 \end{figure}
 \end{pdflandscape}
 
-\section{Quintic Trajectory Planning: Joint-Space vs.\ Task-Space Modes}
-Each segment $k$ of duration $T_k$ blends endpoints via the $C^2$ quintic polynomial $s(\tau) = 10\tau^3 - 15\tau^4 + 6\tau^5$ ($\tau = (t - t_k)/T_k \in [0,1]$), guaranteeing zero endpoint velocity and acceleration:
+\section{Distance-Scaled Quintic Trajectory Planning: Joint-Space vs.\ Task-Space Modes}
+Each segment $k$ of duration $T_k$ blends endpoints via the $C^2$ quintic polynomial $s(\tau) = 10\tau^3 - 15\tau^4 + 6\tau^5$ ($\tau = (t - t_k)/T_k \in [0,1]$), guaranteeing zero endpoint velocity and acceleration. When \texttt{Use\_Grid\_Coords = 1}, \texttt{compute\_segment\_durations\_FFA.m} automatically sizes every segment duration from actual joint displacements $|\Delta q_k|$ and Cartesian travel $\Delta L_k$ against physical actuator speed and acceleration bounds ($v_{\text{rail,max}} = 125$\,mm/s on the \texttt{16T GT2} pulley, keeping \texttt{JGA25-370} $\le 234.4$\,RPM $\le 250$\,RPM no-load):
+\begin{equation}
+T_k = \max\!\left(T_{\text{seg,min}},\; \frac{1.875\,|\Delta q_{j,k}|}{v_{j,\max}},\; \frac{1.875\,\Delta L_k}{v_{\text{cart,max}}},\; \sqrt{\frac{5.7735\,|\Delta q_{j,k}|}{a_{j,\max}}}\right), \qquad t_{\text{pick}} = t_{\text{start}} + T_1 + T_2, \qquad t_{\text{release}} = t_{\text{start}} + \sum_{k=1}^{5} T_k.
+\end{equation}
+As verified in \texttt{FFA.slx}, nearby squares complete much faster and use proportionally less energy than cross-grid transfers: \texttt{[1,1,1]}$\rightarrow$\texttt{[1,1,2]} finishes in \textbf{9.47\,s} (\texttt{20.19\,J}), \texttt{[1,4,4]}$\rightarrow$\texttt{[1,4,5]} in \textbf{14.37\,s} (\texttt{29.01\,J}), \texttt{[1,4,4]}$\rightarrow$\texttt{[-1,5,10]} in \textbf{22.02\,s} (\texttt{46.30\,J}), and opposite corners \texttt{[-1,6,12]}$\rightarrow$\texttt{[1,6,1]} in \textbf{25.76\,s}, with \texttt{Stop\_Cycle} halts exact at $t = T_{\text{cycle}}$.
 \begin{itemize}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{\texttt{Interp\_Mode = 0} (Joint-Space Quintic):} Interpolates joint waypoints directly for minimum inertia transients; produces a $17.669$\,mm lateral arc during the vertical WP2$\rightarrow$WP3 plunge.
+    \item \textbf{\texttt{Interp\_Mode = 0} (Joint-Space Quintic):} Interpolates joint waypoints directly for minimum inertia transients; produces a $17.671$\,mm lateral arc during the vertical WP2$\rightarrow$WP3 plunge.
     \item \textbf{\texttt{Interp\_Mode = 1} (Task-Space Straight-Line Quintic):} Interpolates Cartesian $[X, Y, Z, z_{\text{rail}}]$ straight lines, maps to joints via \texttt{IK}, and computes exact rates via $\dot{\mathbf{q}}_{2:4} = \mathbf{J}_{2:4}^{-1}(\mathbf{v}_{\text{ee}} - \mathbf{J}_{:,1}\dot{z}_{\text{rail}})$ --- reducing vertical plunge bow strictly to \textbf{0.000\,mm}.
 \end{itemize}
 
 \begin{table}[H]
 \centering
 \small
-\caption{Default 7-Waypoint Ground-Grid Cycle (\texttt{Pick\_Grid\_Coord = [-1, 4, 3]}, \texttt{Place\_Grid\_Coord = [1, 4, 10]})}
+\caption{Standalone \texttt{params\_FFA} Default 8-Waypoint Cycle (\texttt{[-1, 4, 3]} $\rightarrow$ \texttt{[1, 4, 10]}, $T_{\text{total}} = 20.00$\,s)}
 \begin{tabular}{@{}c l r r r r c@{}}
 \toprule
 \textbf{WP} & \textbf{Phase} & $X$ (mm) & $Y$ (mm) & $Z$ (mm) & $z_{\text{rail}}$ (mm) & \textbf{Segment Duration to Next (s)} \\
 \midrule
-1 & Home (CAD Rest) & $12.532$ & $161.798$ & $213.632$ & $0.0$ & $3.0$ (after $0.5$\,s start hold) \\
-2 & Above Pick (L R4,C3) & $-118.239$ & $151.653$ & $334.896$ & $170.0$ & $1.5$ \\
-3 & Ground Pick ($5.0$\,s ON) & $-118.239$ & $1.653$ & $334.896$ & $170.0$ & $1.5$ \\
-4 & Lift & $-118.239$ & $151.653$ & $334.896$ & $170.0$ & $3.5$ \\
-5 & Above Place (R R4,C10) & $136.996$ & $151.653$ & $609.903$ & $450.0$ & $1.5$ \\
-6 & Place / Drop ($11.5$\,s OFF) & $136.996$ & $11.653$ & $609.903$ & $450.0$ & $1.5$ \\
-7 & Empty Retract & $136.996$ & $151.653$ & $609.903$ & $450.0$ & ($0.5$\,s end hold; $T_{\text{total}} = 13.5$\,s) \\
+1 & Home (CAD Rest) & $12.532$ & $161.798$ & $213.632$ & $0.0$ & $2.55$ (after $0.5$\,s start hold) \\
+2 & Above Pick (L R4,C3) & $-118.239$ & $151.653$ & $334.896$ & $170.0$ & $1.40$ \\
+3 & Ground Pick ($4.45$\,s ON) & $-118.239$ & $1.653$ & $334.896$ & $170.0$ & $1.40$ \\
+4 & Lift & $-118.239$ & $151.653$ & $334.896$ & $170.0$ & $4.20$ \\
+5 & Above Place (R R4,C10) & $136.996$ & $151.653$ & $609.903$ & $450.0$ & $1.35$ \\
+6 & Place / Drop ($11.40$\,s OFF) & $136.996$ & $11.653$ & $609.903$ & $450.0$ & $1.35$ \\
+7 & Empty Retract & $136.996$ & $151.653$ & $609.903$ & $450.0$ & $6.75$ \\
+8 & Return Home (CAD Rest) & $12.532$ & $161.798$ & $213.632$ & $0.0$ & ($0.5$\,s end hold; $T_{\text{total}} = 20.00$\,s) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -264,21 +270,21 @@ Using planar generalized coordinates $\mathbf{q} = [\theta_1,\, \alpha_2]^T$\,(r
 \mathcal{P} &= \frac{1}{1000}\sum_{i=1}^{9} m_i g\, p_{i,y}(\mathbf{q}), \\
 \mathbf{M}(\mathbf{q}, m_{\text{pay}})\ddot{\mathbf{q}} + \mathbf{C}(\mathbf{q}, \dot{\mathbf{q}}, m_{\text{pay}})\dot{\mathbf{q}} + \mathbf{G}(\mathbf{q}, m_{\text{pay}}) &= \begin{bmatrix} \tau_{\text{Rev5}} \\ \tau_{\text{Rev7}} \end{bmatrix}.
 \end{align}
-With zero damping (\texttt{damping\_scale = 0}) and a switched $100$\,g payload activated via $C^2$ $0.05$\,s quintic ramps at $t_{\text{pick}} = 5.0$\,s and $t_{\text{release}} = 11.5$\,s, \texttt{compute\_torques\_EL.m} agrees with Simscape to \textbf{1.92\%} peak / \textbf{1.63\%} RMS on \texttt{Rev5}, \textbf{1.31\%} peak / \textbf{0.58\%} RMS on \texttt{Rev7}, and \textbf{0.00\%} static hold error. With realistic damping ($b_{\text{rail}} = 0.015$\,N/(mm/s), $b_{\text{servo}} = 50.0$\,N$\cdot$mm/(rad/s)), sweeping payload mass from $0$\,g to $500$\,g identifies the exact continuous capacity before \texttt{Rev7} reaches MG995's 40\% thermal limit ($368.7$\,N$\cdot$mm): \textbf{330.3\,g}.
+With zero damping (\texttt{damping\_scale = 0}) and a switched $100$\,g payload activated via $C^2$ $0.05$\,s quintic ramps at $t_{\text{pick}} = 5.05$\,s and $t_{\text{release}} = 12.41$\,s, \texttt{compute\_rail\_EL.m} agrees with Simscape's \texttt{16T GT2} pulley load to \textbf{2.40\%} peak / \textbf{0.26\%} RMS on the \texttt{JGA25-370} DC motor, and \texttt{compute\_torques\_EL.m} agrees to \textbf{1.47\%} peak / \textbf{1.51\%} RMS on \texttt{Rev5}, \textbf{1.04\%} peak / \textbf{0.42\%} RMS on \texttt{Rev7}, and \textbf{0.00\%} static hold error. With realistic damping ($b_{\text{rail}} = 0.015$\,N/(mm/s), $b_{\text{servo}} = 50.0$\,N$\cdot$mm/(rad/s)), sweeping payload mass from $0$\,g to $500$\,g confirms the \texttt{JGA25-370} stays below its 40\% thermal limit ($86.3$\,N$\cdot$mm, peaking at just $10.1$\,N$\cdot$mm / $4.7\%$ Stall) across the entire sweep while \texttt{Rev7} sets the MG995 40\% thermal payload limit ($368.7$\,N$\cdot$mm) at \textbf{392.9\,g}.
 
 \begin{table}[H]
 \centering
 \small
 \setlength{\tabcolsep}{4.5pt}
-\caption{Damped Actuator Peak \& RMS Effort Sizing (\texttt{100\,g} Switched Payload, \texttt{damping\_scale = 1})}
+\caption{Damped 4-Actuator Peak \& RMS Effort Sizing (\texttt{100\,g} Switched Payload, \texttt{damping\_scale = 1}, \texttt{Use\_Rail\_PID = 0})}
 \begin{tabular}{@{}l r r r r l@{}}
 \toprule
-\textbf{Actuator (Joint)} & \textbf{Peak Effort} & \textbf{RMS Effort} & \textbf{Peak (kgf$\cdot$mm)} & \textbf{RMS (kgf$\cdot$mm)} & \textbf{MG995 (Stall/Cont.)} \\
+\textbf{Actuator (Joint)} & \textbf{Peak Torque} & \textbf{RMS Torque} & \textbf{Peak (kgf$\cdot$mm)} & \textbf{RMS (kgf$\cdot$mm)} & \textbf{Sizing (Pk / Cont.)} \\
 \midrule
-Rail Drive (\texttt{Prismatic}) & $2.215$\,N & $0.870$\,N & N/A & N/A & OK (Linear Drive) \\
-Turret Yaw (\texttt{Revolute}) & $46.34$\,N$\cdot$mm & $17.73$\,N$\cdot$mm & $4.73$ & $1.81$ & \textbf{PASS} (5\% / 5\%) \\
-Shoulder (\texttt{Revolute5}) & $412.12$\,N$\cdot$mm & $153.32$\,N$\cdot$mm & $42.02$ & $15.63$ & \textbf{PASS} (45\% / 42\%) \\
-Rear Crank (\texttt{Revolute7}) & $294.13$\,N$\cdot$mm & $201.60$\,N$\cdot$mm & $29.99$ & $20.56$ & \textbf{PASS} (32\% / 55\%) \\
+\texttt{JGA25-370} Rail (\texttt{16T GT2}) & $10.08$\,N$\cdot$mm & $5.37$\,N$\cdot$mm & $1.03$ & $0.55$ & \textbf{PASS} (5\% / 6\%) \\
+Turret Yaw (\texttt{Revolute}) & $42.58$\,N$\cdot$mm & $15.34$\,N$\cdot$mm & $4.34$ & $1.56$ & \textbf{PASS} (5\% / 4\%) \\
+Shoulder (\texttt{Revolute5}) & $416.11$\,N$\cdot$mm & $117.21$\,N$\cdot$mm & $42.43$ & $11.95$ & \textbf{PASS} (45\% / 32\%) \\
+Rear Crank (\texttt{Revolute7}) & $294.66$\,N$\cdot$mm & $195.00$\,N$\cdot$mm & $30.05$ & $19.88$ & \textbf{PASS} (32\% / 53\%) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -286,20 +292,58 @@ Rear Crank (\texttt{Revolute7}) & $294.13$\,N$\cdot$mm & $201.60$\,N$\cdot$mm & 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.96\textwidth]{fig4_dynamics_validation_FFA.png}
-    \caption{Zero-damping Euler-Lagrange vs.\ Simscape cross-validation with switched $100$\,g payload (ON $5.0$\,s, OFF $11.5$\,s).}
+    \caption{Zero-damping Euler-Lagrange vs.\ Simscape cross-validation across \texttt{JGA25-370} (\texttt{16T GT2}), \texttt{Revolute5}, and \texttt{Revolute7} with switched $100$\,g payload (ON $5.05$\,s, OFF $12.41$\,s).}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.96\textwidth]{fig5_actuator_sizing_FFA.png}
-    \caption{Damped actuator forces/torques and MG995 sizing comparison for $100$\,g switched payload.}
+    \caption{Damped 4-actuator torques (\texttt{JGA25-370} DC + 3$\times$\texttt{MG995} servos) and stall/thermal sizing summary for $100$\,g switched payload.}
 \end{figure}
 
 \begin{pdflandscape}
 \begin{figure}[p]
     \centering
     \includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{fig9_payload_sweep_FFA.png}
-    \caption{2-part workpiece ground Pick-Carry-Drop trajectory ($150$\,mm final clearance above $Y = -37.3$\,mm ground) and $0$--$500$\,g sweep showing $330.3$\,g max continuous capacity.}
+    \caption{2-part workpiece ground Pick-Carry-Drop trajectory ($150$\,mm retract clearance above $Y = -37.3$\,mm ground followed by return to Home at $t = 21.52$\,s) and $0$--$500$\,g sweep showing $392.9$\,g max continuous capacity.}
+\end{figure}
+\end{pdflandscape}
+
+\section{Dual-Rail (\texttt{5\,V} / \texttt{12\,V}) Electrical Current, Power \& Cycle Energy}
+To size the dual power supplies (\texttt{5\,V} servo bus and \texttt{12\,V} DC rail bus) and quantify energy per Pick-and-Place cycle, \texttt{Logging\_and\_Scopes/Power\_and\_Energy} evaluates the electrical current draw of each actuator continuously:
+\begin{align}
+I_{\text{srv}, k}(t) &= \min\!\left(I_{\text{stall},5\text{V}},\; I_{\text{idle}} + \frac{|\tau_k(t)|}{K_{t,\text{srv}}} + (I_{\text{nl,run}} - I_{\text{idle}})\min\!\left(1, \frac{|\omega_k(t)|}{\omega_{\text{nl}}}\right)\right), \quad k \in \{0, 5, 7\}, \\
+I_{5\text{V}}(t) &= I_{\text{srv},0}(t) + I_{\text{srv},5}(t) + I_{\text{srv},7}(t), \qquad P_{5\text{V}}(t) = 5.0\,I_{5\text{V}}(t), \\
+P_{12\text{V}}(t) &= \max\!\big(0,\, V_{\text{dc}}(t)\,I_a(t)\big), \qquad I_{12\text{V}}(t) = \frac{P_{12\text{V}}(t)}{12.0}, \\
+P_{\text{tot}}(t) &= P_{5\text{V}}(t) + P_{12\text{V}}(t), \qquad E_{\text{cycle}} = \int_{0}^{T_{\text{cycle}}} P_{\text{tot}}(t)\,dt.
+\end{align}
+Here each MG995 uses $I_{\text{idle}} = 10\,$mA, $I_{\text{nl,run}} = 170\,$mA at $\omega_{\text{nl}} = 300^\circ$/s, and $I_{\text{stall},5\text{V}} = 1.20\,$A ($K_{t,\text{srv}} = 774.64\,$N$\cdot$mm/A), while the \texttt{JGA25-370} uses $R_a = 10\,\Omega$, $K_e = 0.4584\,$V$\cdot$s/rad, and $K_t = 179.79\,$N$\cdot$mm/A ($1.20\,$A stall at $12\,$V). Over the full $T_{\text{cycle}} = 22.02\,$s Home-to-Home cross-grid cycle (\texttt{[1,4,4]} $\rightarrow$ \texttt{[-1,5,10]}), the system draws a peak power of \textbf{4.16\,W} (mean \textbf{2.10\,W}) and consumes a total energy of \textbf{46.30\,J} (\textbf{12.861\,mWh}), dominated by the \texttt{5\,V} servo bus (\textbf{42.15\,J}) versus the \texttt{12\,V} rail (\textbf{4.15\,J}). (By contrast, adjacent close squares \texttt{[1,1,1]} $\rightarrow$ \texttt{[1,1,2]} finish in \textbf{9.47\,s} and consume only \textbf{20.19\,J}.)
+
+\begin{table}[H]
+\centering
+\small
+\caption{Per-Motor \& Supply-Rail Current, Power \& Cycle Energy Summary ($T_{\text{cycle}} = 22.02\,$s, \texttt{100\,g} Payload)}
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+\textbf{Channel / Rail} & \textbf{Peak Current} & \textbf{RMS Current} & \textbf{Mean Current} & \textbf{Peak / Mean Power} & \textbf{Cycle Energy} \\
+\midrule
+\texttt{JGA25-370} Winding ($|I_a|$) & $0.056$\,A & $0.030$\,A & $0.021$\,A & --- & --- \\
+Turret \texttt{MG995} (\texttt{5\,V}) & $0.090$\,A & $0.036$\,A & $0.028$\,A & --- & --- \\
+Shoulder \texttt{MG995} (\texttt{5\,V}) & $0.570$\,A & $0.166$\,A & $0.105$\,A & --- & --- \\
+Crank \texttt{MG995} (\texttt{5\,V}) & $0.411$\,A & $0.265$\,A & $0.249$\,A & --- & --- \\
+\midrule
+\textbf{\texttt{5\,V} Servo Supply Rail} & $0.833$\,A & $0.406$\,A & $0.383$\,A & $4.16$\,W / $1.91$\,W & \textbf{42.15\,J} \\
+\textbf{\texttt{12\,V} DC Supply Rail} & $0.055$\,A & $0.025$\,A & $0.016$\,A & $0.66$\,W / $0.19$\,W & \textbf{4.15\,J} \\
+\textbf{Whole System Total} & --- & --- & --- & \textbf{4.16\,W} / \textbf{2.10\,W} & \textbf{46.30\,J (12.861\,mWh)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{pdflandscape}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{fig10_power_and_energy_FFA.png}
+    \caption{Individual motor currents, separate \texttt{5\,V} servo and \texttt{12\,V} DC supply rail currents, whole-system power draw (\texttt{4.16\,W} peak, \texttt{2.10\,W} avg), and cumulative cycle energy (\texttt{46.30\,J} / \texttt{12.861\,mWh} over \texttt{22.02\,s}).}
 \end{figure}
 \end{pdflandscape}
 
@@ -315,15 +359,18 @@ The simulation is designed so every motion parameter, trajectory mode, payload m
 \toprule
 \textbf{Constant Block} & \textbf{Default Value} & \textbf{Units} & \textbf{Function \& Valid Range} \\
 \midrule
-\texttt{Use\_Grid\_Coords} & \texttt{1} & flag & \texttt{1}: compute all 7 waypoints automatically from \texttt{Pick\_Grid\_Coord} \& \texttt{Place\_Grid\_Coord}. \texttt{0}: use manual \texttt{Waypoints\_XYZ\_mm}. \\
+\texttt{Use\_Grid\_Coords} & \texttt{1} & flag & \texttt{1}: compute all 8 waypoints automatically from \texttt{Pick\_Grid\_Coord} \& \texttt{Place\_Grid\_Coord}. \texttt{0}: use manual \texttt{Waypoints\_XYZ\_mm}. \\
 \texttt{Pick\_Grid\_Coord} & \texttt{[-1, 4, 3]} & \texttt{[s, r, c]} & Ground square where the 2-part piece starts and is picked up (\texttt{s}$\in\{-1,+1\}$, \texttt{r}$\in 1..6$, \texttt{c}$\in 1..12$). \\
 \texttt{Place\_Grid\_Coord} & \texttt{[1, 4, 10]} & \texttt{[s, r, c]} & Ground square where the 2-part piece is carried and dropped (\texttt{s}$\in\{-1,+1\}$, \texttt{r}$\in 1..6$, \texttt{c}$\in 1..12$). \\
 \texttt{Interp\_Mode} & \texttt{0} & mode & \texttt{0}: Joint-Space quintic (lowest torque). \texttt{1}: Task-Space straight-line quintic (zero plunge bow). \\
-\texttt{Payload\_Mass\_g} & \texttt{100} & \texttt{g} & Electromagnet payload mass applied to \texttt{Switched\_Payload} during carry ($0$--$330.3$\,g continuous). \\
-\texttt{Pick\_Release\_s} & \texttt{[5, 11.5]} & \texttt{s} & \texttt{[t\_pick, t\_release]} timings matching WP3 contact and WP6 release above Place square. \\
-\texttt{Seg\_Durations\_s} & \texttt{[3, 1.5, 1.5, 3.5, 1.5, 1.5]} & \texttt{s} & Durations $T_1 \dots T_6$ between WP1$\rightarrow$WP7 (must align \texttt{t\_pick} with WP3 and \texttt{t\_release} with WP6). \\
+\texttt{Payload\_Mass\_g} & \texttt{100} & \texttt{g} & Electromagnet payload mass applied to \texttt{Switched\_Payload} during carry ($0$--$392.9$\,g continuous). \\
+\texttt{Pick\_Release\_s} & \texttt{[4.45, 11.40]} & \texttt{s} & Manual-mode \texttt{[t\_pick, t\_release]} (overridden automatically when \texttt{Use\_Grid\_Coords = 1}). \\
+\texttt{Use\_Rail\_PID} & \texttt{0} / \texttt{1} & flag & \texttt{0}: ideal rail tracking; \texttt{1}: closed-loop \texttt{100\,Hz} PID + \texttt{JGA25-370} motor + \texttt{16T GT2} belt dynamics. \\
+\texttt{Cycle\_Energy\_J} & \texttt{Display} & \texttt{J} & Live top-level readout of total cycle electrical energy consumed (\texttt{46.30\,J} for \texttt{[1,4,4]}$\rightarrow$\texttt{[-1,5,10]}). \\
+\texttt{Cycle\_Time\_s} & \texttt{Display} & \texttt{s} & Live top-level readout of distance-scaled cycle time (simulation stops automatically at $t = \text{cycle\_time\_s}$). \\
+\texttt{Seg\_Durations\_s} & \texttt{[2.55,...,6.75]} & \texttt{s} & Manual-mode durations $T_1 \dots T_7$ (overridden dynamically when \texttt{Use\_Grid\_Coords = 1}). \\
 \texttt{Start\_Hold\_s} & \texttt{0.5} & \texttt{s} & Initial rest pause at CAD Home (WP1) before moving. \\
-\texttt{Waypoints\_XYZ\_mm} & \texttt{[7x4]} & \texttt{mm} & Manual Cartesian table \texttt{[X, Y, Z, z\_rail]} used only when \texttt{Use\_Grid\_Coords = 0}. \\
+\texttt{Waypoints\_XYZ\_mm} & \texttt{[8x4]} & \texttt{mm} & Manual Cartesian table \texttt{[X, Y, Z, z\_rail]} used only when \texttt{Use\_Grid\_Coords = 0}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -340,8 +387,8 @@ Each $40\times 40$\,mm square on the ground floor ($Y_{\text{ground}} = -37.347$
 When you enter any valid \texttt{Pick\_Grid\_Coord} and \texttt{Place\_Grid\_Coord} with \texttt{Use\_Grid\_Coords = 1}, the model automatically runs the full physical pipeline:
 \begin{enumerate}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-    \item \textbf{Automatic Rail \& Pose Solving (\texttt{grid\_to\_waypoints\_FFA.m}):} Computes the physical ground center $(p_x, Y_{\text{ground}}, p_z)$ of each square, selects the optimal rail carriage position $z_{\text{rail}} \in [0, 890]$\,mm keeping radial reach near the $201.8$\,mm sweet spot, and calculates the exact closed-form \texttt{Transform Sensor} waypoint table \texttt{wp\_active\_xyz} (`Home` $\rightarrow$ `Above Pick` $+150$\,mm $\rightarrow$ `Ground Pick` $0$\,mm $\rightarrow$ `Lift` $+150$\,mm $\rightarrow$ `Above Place` $+150$\,mm $\rightarrow$ `Drop` $+10$\,mm $\rightarrow$ `Empty Retract` $+150$\,mm).
-    \item \textbf{Automatic 3D Piece Initialization (\texttt{Workpiece\_3D\_Pose}):} Because \texttt{planner\_quintic} broadcasts \texttt{wp\_active\_xyz} over global Goto tag \texttt{wp\_xyz\_mm}, \texttt{Workpiece\_3D\_Pose} automatically spawns the 2-part assembly (\texttt{PieceFinal} + \texttt{Geneh}) centered on your chosen \texttt{Pick\_Grid\_Coord} square at $t = 0$, attaches it to the magnet tip at $t_{\text{pick}}$, releases it $10$\,mm above \texttt{Place\_Grid\_Coord} to fall onto the ground under gravity at $t_{\text{release}}$, and keeps it seated while the empty arm retracts.
+    \item \textbf{Automatic Rail, Pose \& Duration Solving (\texttt{grid\_to\_waypoints\_FFA.m}, \texttt{compute\_segment\_durations\_FFA.m}):} Computes the physical ground center $(p_x, Y_{\text{ground}}, p_z)$ of each square, selects the optimal rail carriage position $z_{\text{rail}} \in [0, 890]$\,mm keeping radial reach near the $201.8$\,mm sweet spot, calculates \texttt{wp\_active\_xyz} (`Home` $\rightarrow$ `Above Pick` $\rightarrow$ `Ground Pick` $\rightarrow$ `Lift` $\rightarrow$ `Above Place` $\rightarrow$ `Drop` $\rightarrow$ `Empty Retract` $\rightarrow$ `Return Home`), computes distance- and actuator-speed-scaled durations \texttt{seg\_dur\_active}, synchronizes \texttt{pick\_drop\_act}, and halts simulation automatically at $t = \text{cycle\_time\_s}$.
+    \item \textbf{Automatic 3D Piece Initialization (\texttt{Workpiece\_3D\_Pose}):} Because \texttt{planner\_quintic} broadcasts \texttt{wp\_active\_xyz} over global Goto tag \texttt{wp\_xyz\_mm}, \texttt{Workpiece\_3D\_Pose} automatically spawns the 2-part assembly (\texttt{PieceFinal} + \texttt{Geneh}) centered on your chosen \texttt{Pick\_Grid\_Coord} square at $t = 0$, attaches it to the magnet tip at $t_{\text{pick}}$, releases it $10$\,mm above \texttt{Place\_Grid\_Coord} to fall onto the ground under gravity at $t_{\text{release}}$, and keeps it seated while the empty arm retracts and returns Home.
     \item \textbf{FK, IK, Limit Guard \& Multibody Dynamics:} \texttt{Trajectory\_Planner}, \texttt{IK\_and\_Limit\_Guard}, and \texttt{FFA\_Plant} automatically execute the quintic motion, inverse kinematics, joint/singularity guards (\texttt{Display\_Valid = 1}), and Simscape joint torque/force sensing.
 \end{enumerate}
 
@@ -349,7 +396,7 @@ When you enter any valid \texttt{Pick\_Grid\_Coord} and \texttt{Place\_Grid\_Coo
 \begin{itemize}
     \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
     \item \textbf{A. Quick Grid Pick-and-Place in Simulink \& Mechanics Explorer:} Open \texttt{FFA.slx}, ensure \texttt{Use\_Grid\_Coords = 1}, double-click \texttt{Pick\_Grid\_Coord} (e.g., \texttt{[-1, 2, 5]}) and \texttt{Place\_Grid\_Coord} (e.g., \texttt{[1, 5, 9]}), optionally set \texttt{Interp\_Mode} (\texttt{0} or \texttt{1}) and \texttt{Payload\_Mass\_g}, and click \textbf{Run}. Mechanics Explorer animates the 2-part piece starting on your Pick square and moving to your Place square, and \texttt{Scope\_Cartesian}, \texttt{Scope\_Joint\_States}, and \texttt{Scope\_Joint\_Efforts} update live.
-    \item \textbf{B. Full Validation, E-L Dynamics \& Refreshing All 9 Figures:} Save \texttt{FFA.slx} with your chosen \texttt{Constant} block values and run \texttt{run\_all\_FFA} in the MATLAB Command Window (followed optionally by \texttt{run('docs/export\_doc\_figures.m')}). \texttt{run\_all\_FFA} automatically reads \texttt{Use\_Grid\_Coords}, \texttt{Pick\_Grid\_Coord}, and \texttt{Place\_Grid\_Coord} from \texttt{FFA.slx}, re-runs FK/IK/Jacobian checks, zero-damping Euler-Lagrange cross-validation, Mode 0 vs.\ Mode 1 comparison, 0--500\,g payload sweep, and overwrites all \texttt{fig1}--\texttt{fig9} \texttt{.png}/\texttt{.fig} files with your new Pick/Place squares highlighted.
+    \item \textbf{B. Full Validation, E-L Dynamics \& Refreshing All 10 Figures:} Save \texttt{FFA.slx} with your chosen \texttt{Constant} block values and run \texttt{run\_all\_FFA} in the MATLAB Command Window (followed optionally by \texttt{run('docs/export\_doc\_figures.m')}). \texttt{run\_all\_FFA} automatically reads \texttt{Use\_Grid\_Coords}, \texttt{Pick\_Grid\_Coord}, and \texttt{Place\_Grid\_Coord} from \texttt{FFA.slx}, re-runs FK/IK/Jacobian checks, zero-damping Euler-Lagrange cross-validation, Mode 0 vs.\ Mode 1 comparison, 0--500\,g payload sweep, power/energy calculation, and overwrites all \texttt{fig1}--\texttt{fig10} \texttt{.png}/\texttt{.fig} files with your new Pick/Place squares highlighted.
     \item \textbf{C. Custom Arbitrarily Timed Waypoints:} Set \texttt{Use\_Grid\_Coords = 0}, edit the $[N \times 4]$ matrix in \texttt{Waypoints\_XYZ\_mm}, update \texttt{Seg\_Durations\_s} and \texttt{Pick\_Release\_s}, and verify \texttt{Display\_Valid = 1} during simulation.
 \end{itemize}
 
@@ -361,15 +408,15 @@ When you enter any valid \texttt{Pick\_Grid\_Coord} and \texttt{Place\_Grid\_Coo
 \toprule
 \textbf{File} & \textbf{Role} \\
 \midrule
-\texttt{FFA.slx} & Main 4-DOF Simulink/Simscape model with 9 top-level \texttt{Constant} inputs, \texttt{Switched\_Payload}, \texttt{Workpiece\_2Part}, and \texttt{Ground\_Grid\_8x12} \\
+\texttt{FFA.slx} & Main 4-DOF Simulink/Simscape model with 10 top-level \texttt{Constant} inputs, \texttt{Cycle\_Energy\_J}, \texttt{Cycle\_Time\_s}, \texttt{Switched\_Payload}, \texttt{Workpiece\_2Part}, and \texttt{Ground\_Grid\_8x12} \\
 \texttt{params\_FFA.m} & Single source of truth for CAD geometry (\texttt{mm}), limits (\texttt{deg}), inertias (\texttt{kg$\cdot$mm$^2$}), and grid defaults \\
-\texttt{grid\_to\_waypoints\_FFA.m} & Converts \texttt{[side, row, col]} Pick/Place grid coordinates into optimal 7$\times$4 waypoints (\texttt{mm}) \\
+\texttt{grid\_to\_waypoints\_FFA.m} / \texttt{compute\_segment\_durations\_FFA.m} & Maps \texttt{[side, row, col]} Pick/Place grid coordinates to optimal 8$\times$4 waypoints (\texttt{mm}), distance-scaled segment durations (\texttt{s}), and synchronized \texttt{[t\_pick, t\_release]} \\
 \texttt{FK.m} / \texttt{IK.m} / \texttt{jacobian\_FFA.m} & Closed-form Forward/Inverse Kinematics (\texttt{mm}, \texttt{deg}) and spatial Jacobian / manipulability \\
 \texttt{quintic\_traj.m} / \texttt{plan\_trajectory\_FFA.m} & Quintic polynomial blending supporting Joint-Space (\texttt{0}) and Task-Space (\texttt{1}) modes \\
 \texttt{electromagnet\_payload\_FFA.m} / \texttt{workpiece\_3d\_pose\_FFA.m} & Smooth $C^2$ payload engagement/release (\texttt{g}) and 3D \texttt{Cartesian\_Joint\_Piece} Pick-Carry-Drop trajectory (\texttt{mm}) \\
-\texttt{euler\_lagrange\_FFA.m} & Symbolic 9-body E-L generator producing \texttt{compute\_torques\_EL\_raw.m} and \texttt{compute\_torques\_EL.m} (\texttt{N$\cdot$mm}) \\
+\texttt{euler\_lagrange\_FFA.m} & Symbolic 9-body E-L generator producing \texttt{compute\_torques\_EL\_raw.m}, \texttt{compute\_torques\_EL.m}, and \texttt{compute\_rail\_EL.m} (\texttt{N$\cdot$mm}) \\
 \texttt{generate\_ground\_grid\_stl.m} & Generates dual $8\times 12$ ($40\times 40$\,mm) checkerboard tile and grid-line STLs at $Y = -37.347$\,mm \\
-\texttt{build\_FFA.m} / \texttt{run\_all\_FFA.m} & Programmatic model builder and master validation/sweep/plot suite (\texttt{fig1}--\texttt{fig9}) \\
+\texttt{build\_FFA.m} / \texttt{run\_all\_FFA.m} & Programmatic model builder and master validation/sweep/plot suite (\texttt{fig1}--\texttt{fig10}) \\
 \bottomrule
 \end{tabularx}
 \end{table}

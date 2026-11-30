@@ -16,7 +16,7 @@ if ~exist(fullfile(projDir, 'FFA.slx'), 'file')
     build_FFA();
 end
 
-%% 1. Copy the 9 color analysis plots into docs/figs/
+%% 1. Copy the 10 color analysis plots into docs/figs/
 plotNames = { ...
     'fig1_workspace_FFA.png', ...
     'fig2_kinematics_validation_FFA.png', ...
@@ -26,7 +26,8 @@ plotNames = { ...
     'fig6_manipulability_FFA.png', ...
     'fig7_task_vs_joint_space_FFA.png', ...
     'fig8_workspace_3d_FFA.png', ...
-    'fig9_payload_sweep_FFA.png'};
+    'fig9_payload_sweep_FFA.png', ...
+    'fig10_power_and_energy_FFA.png'};
 for k = 1:numel(plotNames)
     src = fullfile(projDir, plotNames{k});
     dst = fullfile(figDir, plotNames{k});
@@ -44,7 +45,9 @@ if ~isempty(find_system(mdl, 'SearchDepth', 1, 'Name', 'Use_Grid_Coords'))
     if eval(get_param([mdl '/Use_Grid_Coords'], 'Value')) ~= 0
         pkG = eval(get_param([mdl '/Pick_Grid_Coord'],  'Value'));
         plG = eval(get_param([mdl '/Place_Grid_Coord'], 'Value'));
-        [params.waypoints_xyz, params.pick_cell_center_mm, params.place_cell_center_mm] = grid_to_waypoints_FFA(pkG, plG, params);
+        tH  = eval(get_param([mdl '/Start_Hold_s'],     'Value'));
+        [params.waypoints_xyz, params.pick_cell_center_mm, params.place_cell_center_mm, ...
+         params.seg_durations, params.pick_drop_times_s, params.T_total] = grid_to_waypoints_FFA(pkG, plG, params, tH);
     end
 end
 
@@ -55,6 +58,9 @@ shots = { ...
     'FFA/FFA_Plant',           'simulink_plant.png'; ...
     'FFA/Logging_and_Scopes',  'simulink_logging.png'};
 
+% Run once so top-level Cycle_Energy_J, Cycle_Time_s, and Logging Display blocks show live values
+simOut = sim(mdl); %#ok<NASGU>
+
 for k = 1:size(shots, 1)
     sys = shots{k, 1};
     outPng = fullfile(figDir, shots{k, 2});
@@ -64,7 +70,7 @@ end
 close_system(mdl, 0);
 
 %% 3. Generate Rich-Color 3D Posture & 2D Parallelogram Loop Architecture Schematic
-figM = figure('Name', 'FFA Mechanism Architecture', 'Position', [60, 60, 1280, 560], 'Color', 'w');
+figM = figure('Name', 'Mechanism Architecture', 'Position', [60, 60, 1280, 560], 'Color', 'w');
 
 % --- Left Panel: 3D Rail + Multi-Pose Arm & Trajectory Path ---
 subplot(1, 2, 1); hold on; grid on; box on;
@@ -104,7 +110,7 @@ q_vec = quintic_traj(t_vec, wp_q, params.seg_durations, params.t_start_hold);
 plot3(Z_p, X_p, Y_p, '-', 'Color', [0.00 0.45 0.74], 'LineWidth', 1.8, 'DisplayName', 'End-Effector Path');
 plot3(params.waypoints_xyz(:,3), params.waypoints_xyz(:,1), params.waypoints_xyz(:,2), ...
     'o', 'Color', [0.85 0.15 0.15], 'MarkerSize', 6, 'MarkerFaceColor', [0.98 0.80 0.20], ...
-    'LineWidth', 1.4, 'DisplayName', 'Waypoints 1-7');
+    'LineWidth', 1.4, 'DisplayName', 'Waypoints 1-8');
 
 % Draw kinematic skeleton at Key Poses: 1 (Home), 3 (Pick), 6 (Place/Drop)
 poseIdx = [1, 3, 6];
@@ -128,7 +134,8 @@ for idx = 1:numel(poseIdx)
     plot3(pts(:,1), pts(:,2), pts(:,3), '-', 'Color', poseColors{idx}, ...
         'LineWidth', 2.0, 'Marker', 'o', 'MarkerSize', 4, 'MarkerFaceColor', 'w', ...
         'HandleVisibility', 'off');
-    text(p_ee(1)+12, p_ee(2), p_ee(3)+14, sprintf('WP%d', wi), 'FontSize', 8.5, 'FontWeight', 'bold', 'Color', poseColors{idx});
+    if wi == 1, lbl = 'WP1,8'; else, lbl = sprintf('WP%d', wi); end
+    text(p_ee(1)+12, p_ee(2), p_ee(3)+14, lbl, 'FontSize', 8.5, 'FontWeight', 'bold', 'Color', poseColors{idx});
 end
 xlabel('World Z (Rail, mm)', 'FontSize', 9.5, 'FontWeight', 'bold');
 ylabel('World X (mm)', 'FontSize', 9.5, 'FontWeight', 'bold');
@@ -183,7 +190,7 @@ ylabel('Vertical Axis Y - y_{shoulder} (mm)', 'FontSize', 9.5, 'FontWeight', 'bo
 title('2D Closed-Loop Planar Linkage (Home Pose, mm)', 'FontSize', 10.5, 'FontWeight', 'bold');
 axis equal; xlim([-110, 235]); ylim([-65, 195]);
 
-sgtitle('FFA Mechanical Architecture & 3-Loop Parallelogram Geometry', 'FontSize', 13, 'FontWeight', 'bold');
+sgtitle('Mechanical Architecture & 3-Loop Parallelogram Geometry', 'FontSize', 13, 'FontWeight', 'bold');
 exportgraphics(figM, fullfile(figDir, 'fig_mech_architecture.png'), 'Resolution', 350);
 close(figM);
 fprintf('Exported color Simulink screenshots and mechanism schematic to %s\n', figDir);

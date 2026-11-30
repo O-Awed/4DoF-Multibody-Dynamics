@@ -1,6 +1,9 @@
-function [waypoints_xyz, pick_center_mm, place_center_mm] = grid_to_waypoints_FFA(pick_grid, place_grid, params)
+function [waypoints_xyz, pick_center_mm, place_center_mm, seg_durations, pick_drop_s, T_total] = grid_to_waypoints_FFA(pick_grid, place_grid, params, t_start_hold)
 % GRID_TO_WAYPOINTS_FFA Converts dual 8x12 [side, row, col] grid cells into
-%   a full 7x4 Cartesian waypoint table [X_mm, Y_mm, Z_mm, z_rail_mm].
+%   a full 8x4 Cartesian waypoint table [X_mm, Y_mm, Z_mm, z_rail_mm]
+%   (Home -> Above Pick -> Pick -> Lift -> Above Place -> Place/Drop -> Retract -> Home),
+%   and optionally computes distance- & actuator-speed-scaled segment durations
+%   along with synchronized [t_pick, t_release] and total cycle time T_total.
 %   - side: -1 for Left (-X) 8x12 grid, +1 for Right (+X) 8x12 grid.
 %   - row : 1..8 outward perpendicular to the 2040 rail (40 mm per cell).
 %   - col : 1..12 along the +Z 2040 rail (40 mm per cell).
@@ -9,6 +12,9 @@ function [waypoints_xyz, pick_center_mm, place_center_mm] = grid_to_waypoints_FF
 
 if nargin < 3 || isempty(params)
     params = params_FFA();
+end
+if nargin < 4 || isempty(t_start_hold)
+    t_start_hold = params.t_start_hold;
 end
 
 [ts_pick_ground, pick_center_mm]  = grid_cell_to_ts(pick_grid,  0.0,   params);
@@ -25,7 +31,12 @@ waypoints_xyz = [ ...
     ts_pick_high; ...
     ts_place_high; ...
     ts_place_drop; ...
-    ts_place_high];
+    ts_place_high; ...
+    wp_home];
+
+if nargout >= 4
+    [seg_durations, pick_drop_s, T_total] = compute_segment_durations_FFA(waypoints_xyz, t_start_hold, params);
+end
 end
 
 function [ts_wp, cell_center_mm] = grid_cell_to_ts(grid_coord, dy_mm, params)
